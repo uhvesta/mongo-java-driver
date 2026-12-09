@@ -355,7 +355,7 @@ final class AsyncCallbackSupplierTest {
                 if (get == null) {
                     callback.onResult(result, t);
                 } else {
-                    get(callback);
+                    get.accept(callback);
                 }
             });
             thread.start();

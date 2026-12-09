@@ -114,8 +114,19 @@ public class DefaultServerMonitorTest {
         };
 
         InternalConnection mockConnection = mock(InternalConnection.class);
+        when(mockConnection.getDescription()).thenReturn(createDefaultConnectionDescription());
+        when(mockConnection.getInitialServerDescription()).thenReturn(createDefaultServerDescription());
+        CountDownLatch openStarted = new CountDownLatch(1);
+        CountDownLatch openInterrupted = new CountDownLatch(1);
         doAnswer(invocation -> {
-            Thread.sleep(100);
+            openStarted.countDown();
+            try {
+                new CountDownLatch(1).await();
+            } catch (InterruptedException e) {
+                openInterrupted.countDown();
+                Thread.currentThread().interrupt();
+                throw e;
+            }
             return null;
         }).when(mockConnection).open(any());
 
@@ -133,7 +144,10 @@ public class DefaultServerMonitorTest {
 
         // When
         monitor.start();
+        assertTrue(openStarted.await(5, TimeUnit.SECONDS));
         monitor.close();
+        assertTrue(openInterrupted.await(5, TimeUnit.SECONDS));
+        monitor.getServerMonitor().join();
 
         // Then
         assertFalse(stateChanged.get());
